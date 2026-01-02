@@ -32,7 +32,7 @@ export interface UserSettings {
     fixed_cost_mode: 'monthly_distributed' | 'daily_manual';
     fixed_cost_monthly_value: number | null;
     currency: string;
-    default_period_preference: 'month_current' | 'last_30_days';
+    default_period_preference: 'month_current' | 'last_30_days' | 'month_last' | 'custom';
     timezone: string;
     created_at?: string;
     updated_at?: string;

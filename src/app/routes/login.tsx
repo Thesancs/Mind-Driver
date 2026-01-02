@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+
 import { useAuth } from '../../lib/auth';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -44,10 +44,8 @@ export default function Login() {
         <div className="min-h-screen flex items-center justify-center p-4 bg-bg antialiased">
             <Card className="w-full max-w-md border-white/5 bg-surface shadow-2xl shadow-black/50">
                 <CardHeader className="space-y-4 text-center">
-                    <div className="flex justify-center">
-                        <div className="p-4 bg-accentBg rounded-3xl border border-accent/10">
-                            <ShieldCheck className="w-10 h-10 text-accent" />
-                        </div>
+                    <div className="flex justify-center pb-2">
+                        <img src="/icons/mind_driver_logo.svg" alt="Mind Driver" className="h-24 w-auto object-contain" />
                     </div>
                     <div>
                         <CardTitle className="text-2xl font-bold tracking-tight">Bem-vindo de volta</CardTitle>

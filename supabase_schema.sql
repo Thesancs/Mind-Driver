@@ -51,6 +51,7 @@ CREATE TABLE daily_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   date DATE NOT NULL,
+  type TEXT DEFAULT 'work' CHECK (type IN ('work', 'off', 'maintenance')),
   
   -- Receitas
   uber NUMERIC(10,2) DEFAULT 0,

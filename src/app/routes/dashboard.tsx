@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, TrendingUp, TrendingDown, Wallet, Clock, Activity, Gauge } from 'lucide-react';
-import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
+import { startOfMonth, endOfMonth, subDays, subMonths, format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -21,12 +21,18 @@ import { cn } from '../../lib/utils';
 
 export default function Dashboard() {
     const { user } = useAuth();
-    const [period, setPeriod] = useState<'month_current' | 'last_30_days'>('month_current');
+    const [period, setPeriod] = useState<UserSettings['default_period_preference']>('month_current');
+    const [customRange, setCustomRange] = useState({
+        start: format(startOfMonth(new Date()), 'yyyy-MM-dd'),
+        end: format(new Date(), 'yyyy-MM-dd')
+    });
     const [isLoading, setIsLoading] = useState(true);
 
     const [entries, setEntries] = useState<DailyEntry[]>([]);
     const [expenses, setExpenses] = useState<OtherExpense[]>([]);
     const [settings, setSettings] = useState<UserSettings | null>(null);
+    const [compareWithLastMonth, setCompareWithLastMonth] = useState(false);
+    const [comparisonData, setComparisonData] = useState<{ profit: number, revenue: number, workCosts: number } | null>(null);
 
     useEffect(() => {
         if (!user) return;
@@ -46,10 +52,17 @@ export default function Dashboard() {
 
                 if (period === 'month_current') {
                     start = startOfMonth(now);
-                    end = endOfMonth(now);
-                } else {
-                    start = subDays(now, 30);
                     end = now;
+                } else if (period === 'last_30_days') {
+                    start = subDays(now, 29);
+                    end = now;
+                } else if (period === 'month_last') {
+                    const lastMonth = subMonths(now, 1);
+                    start = startOfMonth(lastMonth);
+                    end = endOfMonth(lastMonth);
+                } else {
+                    start = new Date(customRange.start);
+                    end = new Date(customRange.end);
                 }
 
                 const { data: entriesData } = await supabase
@@ -68,6 +81,35 @@ export default function Dashboard() {
                 if (entriesData) setEntries(entriesData);
                 if (expensesData) setExpenses(expensesData);
 
+                // Comparison Logic
+                if (compareWithLastMonth && period === 'month_current') {
+                    const startPrev = startOfMonth(subMonths(now, 1));
+                    const endPrev = subMonths(now, 1);
+
+                    const { data: entriesPrev } = await supabase
+                        .from('daily_entries')
+                        .select('*')
+                        .gte('date', format(startPrev, 'yyyy-MM-dd'))
+                        .lte('date', format(endPrev, 'yyyy-MM-dd'));
+
+                    const { data: expensesPrev } = await supabase
+                        .from('other_expenses')
+                        .select('*')
+                        .gte('date', format(startPrev, 'yyyy-MM-dd'))
+                        .lte('date', format(endPrev, 'yyyy-MM-dd'));
+
+                    if (entriesPrev) {
+                        const prevFinancials = calculateFinancials(entriesPrev, expensesPrev || [], settingsData || {});
+                        setComparisonData({
+                            profit: prevFinancials.profit,
+                            revenue: prevFinancials.revenue,
+                            workCosts: prevFinancials.workCosts
+                        });
+                    }
+                } else {
+                    setComparisonData(null);
+                }
+
             } catch (error) {
                 console.error('Error loading dashboard:', error);
             } finally {
@@ -76,7 +118,7 @@ export default function Dashboard() {
         }
 
         loadData();
-    }, [user, period]);
+    }, [user, period, customRange, compareWithLastMonth]);
 
     const financials = calculateFinancials(entries, expenses, settings || {});
     const metrics = calculateMetrics(entries, financials);
@@ -147,29 +189,99 @@ export default function Dashboard() {
             />
 
             {/* Segmented Control */}
-            <motion.div variants={itemVariants} className="flex justify-center">
-                <div className="inline-flex rounded-full bg-surface2/50 p-1 border border-white/5 backdrop-blur-sm">
-                    {(['month_current', 'last_30_days'] as const).map((p) => (
+            <motion.div variants={itemVariants} className="space-y-3">
+                <div className="flex justify-center">
+                    <div className="inline-flex flex-wrap justify-center gap-1 rounded-3xl bg-surface2/50 p-1 border border-white/5 backdrop-blur-sm">
+                        {[
+                            { id: 'month_current', label: 'Mês Atual' },
+                            { id: 'last_30_days', label: '30 Dias' },
+                            { id: 'month_last', label: 'Mês Passado' },
+                            { id: 'custom', label: 'Personalizado' }
+                        ].map((p) => (
+                            <button
+                                key={p.id}
+                                onClick={() => setPeriod(p.id as any)}
+                                className={cn(
+                                    "px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition duration-300 relative",
+                                    period === p.id ? "text-accent" : "text-muted2 hover:text-textPrimary"
+                                )}
+                            >
+                                {period === p.id && (
+                                    <motion.div
+                                        layoutId="period-bg"
+                                        className="absolute inset-0 bg-surface rounded-full shadow-lg border border-white/5"
+                                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                                    />
+                                )}
+                                <span className="relative z-10">{p.label}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Microcopy Tooltip */}
+                <div className="text-center animate-in fade-in slide-in-from-top-1 duration-300">
+                    <p className="text-[10px] font-bold text-muted uppercase tracking-widest opacity-80">
+                        {period === 'month_current' && `Período: 01/${format(new Date(), 'MM')} até hoje`}
+                        {period === 'last_30_days' && `Período: de ${format(subDays(new Date(), 29), 'dd/MM')} a ${format(new Date(), 'dd/MM')}`}
+                        {period === 'month_last' && `Período: ${format(startOfMonth(subMonths(new Date(), 1)), 'dd/MM')} a ${format(endOfMonth(subMonths(new Date(), 1)), 'dd/MM')}`}
+                        {period === 'custom' && `Período Personalizado`}
+                    </p>
+                </div>
+
+                {/* Custom Date Picker (Subtle) */}
+                <AnimatePresence>
+                    {period === 'custom' && (
+                        <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="flex justify-center gap-2 overflow-hidden px-1"
+                        >
+                            <div className="flex items-center gap-2 bg-surface/50 p-2 rounded-2xl border border-white/5 shadow-inner">
+                                <input
+                                    type="date"
+                                    value={customRange.start}
+                                    onChange={(e) => setCustomRange(prev => ({ ...prev, start: e.target.value }))}
+                                    className="bg-transparent text-[10px] font-bold text-textPrimary uppercase focus:outline-none"
+                                />
+                                <span className="text-muted2 text-[10px]">até</span>
+                                <input
+                                    type="date"
+                                    value={customRange.end}
+                                    onChange={(e) => setCustomRange(prev => ({ ...prev, end: e.target.value }))}
+                                    className="bg-transparent text-[10px] font-bold text-textPrimary uppercase focus:outline-none"
+                                />
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </motion.div>
+
+            {/* Comparison Toggle */}
+            <AnimatePresence>
+                {period === 'month_current' && (
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        className="flex justify-center"
+                    >
                         <button
-                            key={p}
-                            onClick={() => setPeriod(p)}
+                            onClick={() => setCompareWithLastMonth(!compareWithLastMonth)}
                             className={cn(
-                                "px-5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition duration-300 relative",
-                                period === p ? "text-accent" : "text-muted2 hover:text-textPrimary"
+                                "flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all text-[10px] font-bold uppercase tracking-wider",
+                                compareWithLastMonth
+                                    ? "bg-accent/10 border-accent/30 text-accent shadow-lg shadow-accent/5"
+                                    : "bg-surface border-white/5 text-muted hover:text-textPrimary"
                             )}
                         >
-                            {period === p && (
-                                <motion.div
-                                    layoutId="period-bg"
-                                    className="absolute inset-0 bg-surface rounded-full shadow-lg border border-white/5"
-                                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                                />
-                            )}
-                            <span className="relative z-10">{p === 'month_current' ? 'Mês Atual' : '30 Dias'}</span>
+                            <Activity size={12} className={cn(compareWithLastMonth && "animate-pulse")} />
+                            Comparar com mês passado
                         </button>
-                    ))}
-                </div>
-            </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* Cards Grid */}
             <div className="grid grid-cols-2 gap-3">
@@ -180,6 +292,10 @@ export default function Dashboard() {
                     formatter={formatCurrency}
                     subValue={hasEntries ? `${metrics.daysWorked} dias ativos` : "Sem dados"}
                     color={financials.profit >= 0 ? "primary" : "danger"}
+                    comparison={comparisonData ? {
+                        value: comparisonData.profit !== 0 ? ((financials.profit - comparisonData.profit) / Math.abs(comparisonData.profit)) * 100 : 0,
+                        label: 'vs mês passado'
+                    } : undefined}
                     icon={Wallet}
                     delay={0.1}
                 />
@@ -199,6 +315,10 @@ export default function Dashboard() {
                     numericValue={financials.revenue}
                     formatter={formatCurrency}
                     color="secondary"
+                    comparison={comparisonData ? {
+                        value: comparisonData.revenue !== 0 ? ((financials.revenue - comparisonData.revenue) / Math.abs(comparisonData.revenue)) * 100 : 0,
+                        label: 'vs mês passado'
+                    } : undefined}
                     icon={TrendingUp}
                     delay={0.2}
                 />
@@ -208,6 +328,10 @@ export default function Dashboard() {
                     numericValue={financials.workCosts}
                     formatter={formatCurrency}
                     color="danger"
+                    comparison={comparisonData ? {
+                        value: comparisonData.workCosts !== 0 ? ((financials.workCosts - comparisonData.workCosts) / Math.abs(comparisonData.workCosts)) * 100 : 0,
+                        label: 'vs mês passado'
+                    } : undefined}
                     icon={TrendingDown}
                     delay={0.25}
                 />
@@ -247,7 +371,7 @@ export default function Dashboard() {
                                     <div>
                                         <p className="text-[10px] font-bold text-muted2 uppercase">Lucro por KM</p>
                                         <p className="text-lg font-bold text-textPrimary tabular-nums">
-                                            {metrics.perKm ? <AnimatedNumber value={metrics.perKm.profit} formatter={formatCurrency} /> : '—'}
+                                            {metrics.perKm ? <AnimatedNumber value={metrics.perKm!.profit} formatter={formatCurrency} /> : '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -266,7 +390,7 @@ export default function Dashboard() {
                                     <div>
                                         <p className="text-[10px] font-bold text-muted2 uppercase">Ganho / Hora</p>
                                         <p className="text-lg font-bold text-textPrimary tabular-nums">
-                                            {metrics.perHour ? <AnimatedNumber value={metrics.perHour.revenue} formatter={formatCurrency} /> : '—'}
+                                            {metrics.perHour ? <AnimatedNumber value={metrics.perHour!.revenue} formatter={formatCurrency} /> : '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -324,6 +448,6 @@ export default function Dashboard() {
                     </AnimatePresence>
                 </div>
             </motion.div>
-        </motion.div>
+        </motion.div >
     );
 }

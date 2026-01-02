@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus } from 'lucide-react';
+
 import { useAuth } from '../../lib/auth';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -49,10 +49,8 @@ export default function Signup() {
             <Card className="w-full max-w-md border-white/5 bg-surface shadow-2xl shadow-black/50 overflow-hidden">
                 <div className="h-1.5 w-full bg-accent"></div>
                 <CardHeader className="space-y-4 text-center pt-8">
-                    <div className="flex justify-center">
-                        <div className="p-4 bg-accentBg rounded-3xl border border-accent/10">
-                            <UserPlus className="w-10 h-10 text-accent" />
-                        </div>
+                    <div className="flex justify-center pb-2">
+                        <img src="/icons/mind_driver_logo.svg" alt="Mind Driver" className="h-20 w-auto object-contain" />
                     </div>
                     <div>
                         <CardTitle className="text-2xl font-bold tracking-tight">Comece agora</CardTitle>

@@ -12,6 +12,10 @@ interface MetricCardProps {
     subValue?: string;
     trend?: 'up' | 'down' | 'neutral';
     color?: 'primary' | 'secondary' | 'danger' | 'warning';
+    comparison?: {
+        value: number; // percentage
+        label: string;
+    };
     icon?: LucideIcon;
     delay?: number;
 }
@@ -22,6 +26,7 @@ export function MetricCard({
     numericValue,
     formatter,
     subValue,
+    comparison,
     color = 'primary',
     icon: Icon,
     delay = 0
@@ -32,6 +37,8 @@ export function MetricCard({
         danger: 'text-danger',
         warning: 'text-warning',
     };
+
+    const isPositive = comparison && comparison.value >= 0;
 
     return (
         <motion.div
@@ -47,8 +54,18 @@ export function MetricCard({
                         {Icon && <Icon size={56} className="text-textPrimary" />}
                     </div>
 
-                    <div className="z-10">
-                        <span className="text-muted2 text-[10px] font-bold uppercase tracking-[0.15em]">{label}</span>
+                    <div className="z-10 flex justify-between items-start">
+                        <span className="text-muted2 text-[10px] font-bold uppercase tracking-[0.15em] shrink-0">{label}</span>
+                        {comparison && (
+                            <div className={cn(
+                                "flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold border",
+                                isPositive
+                                    ? "text-emerald-400 border-emerald-400/20 bg-emerald-400/5"
+                                    : "text-danger border-danger/20 bg-danger/5"
+                            )}>
+                                {isPositive ? '+' : ''}{comparison.value.toFixed(0)}%
+                            </div>
+                        )}
                     </div>
 
                     <div className="z-10 mt-auto">
