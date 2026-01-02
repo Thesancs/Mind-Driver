@@ -28,7 +28,7 @@ import {
 } from '../../components/ui/select';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase/client';
-import { cn } from '../../lib/utils';
+
 import { trackEvent } from '../../lib/analytics/events';
 
 const settingsSchema = z.object({

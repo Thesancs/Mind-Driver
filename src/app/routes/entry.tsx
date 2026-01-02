@@ -47,7 +47,7 @@ export default function Entry() {
     const [isChecking, setIsChecking] = useState(false);
     const [existingId, setExistingId] = useState<string | null>(null);
 
-    const { register, handleSubmit, watch, control, setValue, formState: { errors, isSubmitting } } = useForm<EntrySchema>({
+    const { register, handleSubmit, watch, control, setValue, formState: { isSubmitting } } = useForm<EntrySchema>({
         resolver: zodResolver(entrySchema),
         defaultValues: {
             date: format(new Date(), 'yyyy-MM-dd'),
